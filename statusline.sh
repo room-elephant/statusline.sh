@@ -2,7 +2,7 @@
 input=$(cat)
 
 # ── features (0/1) — defaults below, override via env or ~/.claude/statusline.conf
-SHOW_TECH="${SHOW_TECH:-1}"          # language/version icon
+SHOW_TECH="${SHOW_TECH:-1}"          # language and version
 SHOW_DIRTY="${SHOW_DIRTY:-1}"        # git dirty counts (staged/unstaged/untracked)
 SHOW_ACTIVITY="${SHOW_ACTIVITY:-1}"  # waiting/running/thinking
 SHOW_COST="${SHOW_COST:-1}"          # session cost
@@ -12,6 +12,13 @@ SHOW_LIMITS="${SHOW_LIMITS:-1}"      # 5h rate-limit gauge (or monthly spend lim
 FETCH_USAGE="${FETCH_USAGE:-1}"      # no limit in payload → fetch /api/oauth/usage (macOS, cached)
 USAGE_TTL="${USAGE_TTL:-300}"        # seconds between usage fetches
 SHOW_ONLY_TICKET="${SHOW_ONLY_TICKET:-1}" # show JIRA ticket ID instead of full branch name
+
+# language labels — same overrides
+LABEL_JAVA="${LABEL_JAVA:-java}"
+LABEL_NODE="${LABEL_NODE:-node}"
+LABEL_GO="${LABEL_GO:-go}"
+LABEL_RUST="${LABEL_RUST:-rust}"
+LABEL_PYTHON="${LABEL_PYTHON:-py}"
 
 [ -f "$HOME/.claude/statusline.conf" ] && source "$HOME/.claude/statusline.conf"
 
@@ -133,40 +140,40 @@ BRANCH_PART="${BRIGHT_MAGENTA}⎇ ${BRANCH_DISPLAY}${RESET}"
 [ -n "$DIRTY" ] && BRANCH_PART+=" ${DIRTY}"
 
 # tech stack (reads config files, never runs runtimes)
-_emit() { local icon="$1" v="$2"; [ -n "$v" ] && echo "$icon $v" || echo "$icon"; }
+_emit() { local label="$1" v="$2"; [ -n "$v" ] && echo "$label $v" || echo "$label"; }
 
 detect_tech() {
   local dir="$1"
   if [ -f "$dir/pom.xml" ]; then
     local v
     v=$(grep -m1 '<java.version>\|maven.compiler.source' "$dir/pom.xml" 2>/dev/null | grep -oE '[0-9]+' | head -1)
-    _emit "☕ " "$v"; return
+    _emit "$LABEL_JAVA" "$v"; return
   fi
   if [ -f "$dir/build.gradle" ] || [ -f "$dir/build.gradle.kts" ]; then
     local v
     v=$(grep -shm1 'sourceCompatibility\|JavaVersion' "$dir/build.gradle" "$dir/build.gradle.kts" 2>/dev/null | grep -oE '[0-9]+' | head -1)
-    _emit "☕ " "$v"; return
+    _emit "$LABEL_JAVA" "$v"; return
   fi
   if [ -f "$dir/package.json" ]; then
     local v
     v=$(jq -r '.engines.node // .volta.node // ""' "$dir/package.json" 2>/dev/null | grep -oE '[0-9]+' | head -1)
-    _emit "⬡ " "$v"; return
+    _emit "$LABEL_NODE" "$v"; return
   fi
   if [ -f "$dir/go.mod" ]; then
     local v
     v=$(awk '/^go /{print $2; exit}' "$dir/go.mod" 2>/dev/null)
-    _emit "go" "$v"; return
+    _emit "$LABEL_GO" "$v"; return
   fi
   if [ -f "$dir/Cargo.toml" ]; then
     local v
     v=$(grep -m1 '^edition' "$dir/Cargo.toml" 2>/dev/null | grep -oE '[0-9]+')
-    _emit "🦀 " "$v"; return
+    _emit "$LABEL_RUST" "$v"; return
   fi
   if [ -f "$dir/pyproject.toml" ] || [ -f "$dir/requirements.txt" ] || [ -f "$dir/setup.py" ]; then
     local v
     { read -r v < "$dir/.python-version"; } 2>/dev/null; v="${v//[[:space:]]/}"
     [ -z "$v" ] && v=$(grep -m1 'python_requires\|python-requires' "$dir/pyproject.toml" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+' | head -1)
-    _emit "🐍 " "$v"; return
+    _emit "$LABEL_PYTHON" "$v"; return
   fi
   echo ""
 }
@@ -217,9 +224,9 @@ if [ "$SHOW_ACTIVITY" = 1 ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; the
     | jq -r '(.type // "") + ":" + (.message.content | if type == "array" then (.[0].type // "") else "" end)' 2>/dev/null)
   case "${TRANSCRIPT_STATE}" in
     assistant:text)             ACTIVITY="${GRAY}waiting" ;;
-    assistant:tool_use)         ACTIVITY="${ORANGE}⚙ running" ;;
-    assistant:thinking)         ACTIVITY="${BRIGHT_CYAN}⟳ thinking" ;;
-    user:tool_result|user:text) ACTIVITY="${BRIGHT_CYAN}⟳ thinking" ;;
+    assistant:tool_use)         ACTIVITY="${ORANGE}running" ;;
+    assistant:thinking)         ACTIVITY="${BRIGHT_CYAN}thinking" ;;
+    user:tool_result|user:text) ACTIVITY="${BRIGHT_CYAN}thinking" ;;
   esac
 fi
 
@@ -294,7 +301,7 @@ if [ "$SHOW_MCP" = 1 ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
     MCP_LIST=$(tr ',' '\n' <<< "$SERVERS" \
       | grep -vE "^(server|${DISABLED_MCPS:-__nomatch__})$" \
       | paste -sd, -)
-    [ -n "$MCP_LIST" ] && MCP_DISPLAY="${GRAY}🔌  ${MCP_LIST//,/ · }${RESET}"
+    [ -n "$MCP_LIST" ] && MCP_DISPLAY="${GRAY}mcp ${MCP_LIST//,/ · }${RESET}"
   fi
 fi
 
