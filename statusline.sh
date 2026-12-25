@@ -9,6 +9,7 @@ SHOW_COST="${SHOW_COST:-1}"          # session cost
 SHOW_BURN="${SHOW_BURN:-1}"          # $/min burn rate
 SHOW_MCP="${SHOW_MCP:-1}"            # connected MCP servers
 SHOW_LIMITS="${SHOW_LIMITS:-1}"      # 5h rate-limit gauge (or monthly spend limit)
+SHOW_WEEKLY="${SHOW_WEEKLY:-1}"      # weekly (7-day) rate-limit percentage
 FETCH_USAGE="${FETCH_USAGE:-1}"      # no limit in payload → fetch /api/oauth/usage (macOS, cached)
 USAGE_TTL="${USAGE_TTL:-300}"        # seconds between usage fetches
 SHOW_ONLY_TICKET="${SHOW_ONLY_TICKET:-1}" # show JIRA ticket ID instead of full branch name
@@ -41,7 +42,7 @@ SP="${RESET} "
 # ── input ─────────────────────────────────────────────────────────────────────
 # \x1f delimiter: unlike tab, it's not IFS whitespace, so empty fields
 # (e.g. no effort level) don't collapse and shift the ones after them
-IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMIT_PCT LIMIT_RESET SPEND_PCT SPEND_USED SPEND_MAX < <(
+IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMIT_PCT LIMIT_RESET SPEND_PCT SPEND_USED SPEND_MAX WEEK_PCT < <(
   jq -r '[
     (.model.display_name // "unknown" | gsub(" *\\(.*\\)$"; "")),
     (.effort.level // ""),
@@ -54,7 +55,8 @@ IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMI
     ((.rate_limits.five_hour.resets_at // 0) | tostring),
     ((.rate_limits.spend_limit.used_percentage // -1) | floor | tostring),
     ((.rate_limits.spend_limit.used_usd // "") | tostring),
-    ((.rate_limits.spend_limit.limit_usd // "") | tostring)
+    ((.rate_limits.spend_limit.limit_usd // "") | tostring),
+    ((.rate_limits.seven_day.used_percentage // -1) | floor | tostring)
   ] | join("\u001f")' <<< "$input"
 )
 printf -v COST "%.3f" "$COST_NUM"
@@ -62,10 +64,10 @@ printf -v COST "%.3f" "$COST_NUM"
 # ── usage fallback ────────────────────────────────────────────────────────────
 # claude.ai Enterprise (usage-based) seats get no rate_limits in the payload, but
 # /usage's "$X / $Y spent" comes from GET /api/oauth/usage, which answers the
-# Claude Code OAuth token. Only when the payload has no rate limits (5h window or
-# spend limit): refresh it in the background at most every USAGE_TTL seconds and
-# render from the cache, so the statusline never waits on the network. The token
-# is read from the macOS keychain per fetch, passed to curl on stdin (not argv)
+# Claude Code OAuth token. Only when the payload has no rate limits (5h window,
+# 7d window or spend limit): refresh it in the background at most every USAGE_TTL
+# seconds and render from the cache, so the statusline never waits on the network.
+# The token is read from the macOS keychain per fetch, passed to curl on stdin (not argv)
 # and never written to disk; only the response is cached.
 SPEND_CUR='$'   # the payload's spend limit is always USD; the endpoint reports its own
 USAGE_CACHE="${TMPDIR:-/tmp}/claude-statusline-usage.json"
@@ -91,8 +93,10 @@ refresh_usage() {
   rmdir "$lock"
 }
 if [ "$SHOW_LIMITS" = 1 ] && [ "$FETCH_USAGE" = 1 ] \
-   && [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -lt 0 ] 2>/dev/null; then
-  CACHE_MTIME=$(stat -f %m "$USAGE_CACHE" 2>/dev/null || stat -c %Y "$USAGE_CACHE" 2>/dev/null || echo 0)
+   && [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -lt 0 ] 2>/dev/null \
+   && [ "$WEEK_PCT" -lt 0 ] 2>/dev/null; then
+  # GNU first: GNU's "stat -f" prints a filesystem report to stdout before failing
+  CACHE_MTIME=$(stat -c %Y "$USAGE_CACHE" 2>/dev/null || stat -f %m "$USAGE_CACHE" 2>/dev/null || echo 0)
   if [ $(( $(date +%s) - CACHE_MTIME )) -ge "$USAGE_TTL" ]; then
     ( refresh_usage ) </dev/null >/dev/null 2>&1 &
     disown 2>/dev/null
@@ -309,6 +313,15 @@ fi
 # 5h rate-limit window: only present for Pro/Max after the first API response.
 # Otherwise fall back to rate_limits.spend_limit, which Claude Code sends only
 # behind a Claude gateway that reports a spend limit (e.g. "$86 / $750").
+limit_color() {
+  if [ "$1" -ge 80 ]; then
+    printf '%s' "$BRIGHT_RED"
+  elif [ "$1" -ge 50 ]; then
+    printf '%s' "$ORANGE"
+  else
+    printf '%s' "$BRIGHT_GREEN"
+  fi
+}
 LIMITS_DISPLAY=""
 LIMIT_PREFIX=""
 if [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -ge 0 ] 2>/dev/null; then
@@ -318,13 +331,6 @@ if [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -ge 0 ] 2>/dev/null; the
     && printf -v LIMIT_PREFIX '%s%.0f / %s%.0f · ' "$SPEND_CUR" "$SPEND_USED" "$SPEND_CUR" "$SPEND_MAX"
 fi
 if [ "$SHOW_LIMITS" = 1 ] && [ "$LIMIT_PCT" -ge 0 ] 2>/dev/null; then
-  if [ "$LIMIT_PCT" -ge 80 ]; then
-    LIMIT_COLOR="$BRIGHT_RED"
-  elif [ "$LIMIT_PCT" -ge 50 ]; then
-    LIMIT_COLOR="$ORANGE"
-  else
-    LIMIT_COLOR="$BRIGHT_GREEN"
-  fi
   if [ "$LIMIT_PCT" -ge 95 ]; then
     LIMIT_ICON="●"
   elif [ "$LIMIT_PCT" -ge 70 ]; then
@@ -336,12 +342,18 @@ if [ "$SHOW_LIMITS" = 1 ] && [ "$LIMIT_PCT" -ge 0 ] 2>/dev/null; then
   else
     LIMIT_ICON="○"
   fi
-  LIMITS_DISPLAY="${RESET}${LIMIT_ICON} ${LIMIT_PREFIX}${LIMIT_COLOR}${LIMIT_PCT}%${RESET}"
+  LIMITS_DISPLAY="${RESET}${LIMIT_ICON} ${LIMIT_PREFIX}$(limit_color "$LIMIT_PCT")${LIMIT_PCT}%${RESET}"
   if [ "$LIMIT_RESET" -gt 0 ] 2>/dev/null; then
     RESET_TIME=$(date -r "$LIMIT_RESET" +%H:%M 2>/dev/null \
       || date -d "@$LIMIT_RESET" +%H:%M 2>/dev/null)
     [ -n "$RESET_TIME" ] && LIMITS_DISPLAY+="${SPC}${GRAY}↻ ${RESET_TIME}"
   fi
+fi
+
+# 7-day window: Pro/Max too, and still in the payload while the 5h window is idle
+WEEKLY_DISPLAY=""
+if [ "$SHOW_WEEKLY" = 1 ] && [ "$WEEK_PCT" -ge 0 ] 2>/dev/null; then
+  WEEKLY_DISPLAY="${RESET}${GRAY}w $(limit_color "$WEEK_PCT")${WEEK_PCT}%${RESET}"
 fi
 
 # ── output ────────────────────────────────────────────────────────────────────
@@ -360,8 +372,9 @@ SEC_COST=""
 SEC_COST+="${BURN_DISPLAY:+${SEC_COST:+${SPC}}${BURN_DISPLAY}}"
 SEC_COST=${SEC_COST:+${SEP}${SEC_COST}}
 
-SEC_LIMITS=""
-SEC_LIMITS+=${LIMITS_DISPLAY:+${SEP}${LIMITS_DISPLAY}}
+SEC_LIMITS="$LIMITS_DISPLAY"
+SEC_LIMITS+="${WEEKLY_DISPLAY:+${SEC_LIMITS:+${SPC}}${WEEKLY_DISPLAY}}"
+SEC_LIMITS=${SEC_LIMITS:+${SEP}${SEC_LIMITS}}
 
 SEC_MCP=""
 SEC_MCP+=${MCP_DISPLAY:+${SEP}${MCP_DISPLAY}}
