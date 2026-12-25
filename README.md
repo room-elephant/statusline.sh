@@ -5,9 +5,9 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 ![statusline.sh demo](statusline.webp)
 
 ```
- ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13  │  github · Gmail
-└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────┬───────┘  └───────┬───────┘
-           path · git · tech stack                   model · effort · context bar · activity         cost · burn rate        5h rate limit        MCP servers
+ ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13 · w 64%  │  github · Gmail
+└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────────┬───────────┘  └───────┬───────┘
+          path · git · tech stack                   model · effort · context bar · activity       cost · burn rate            5h · weekly limits         MCP servers
 ```
 
 ## Features
@@ -27,6 +27,7 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 
 - **Burn rate** — how fast you're spending: `$/min` alongside total session cost.
 - **5h rate limit** — usage gauge (`○ ◔ ◑ ◕ ●`) and reset time (Pro/Max plans), or your monthly spend limit when Claude Code reports one instead.
+- **Weekly rate limit** — how much of your 7-day quota you've used, shown as `w 64%` (Pro/Max plans).
 
 **What's connected**
 
@@ -91,6 +92,7 @@ SHOW_ONLY_TICKET=0
 | `SHOW_COST`        | total session cost                                       |
 | `SHOW_BURN`        | $/min burn rate                                          |
 | `SHOW_LIMITS`      | 5h rate-limit gauge + reset time, or monthly spend limit |
+| `SHOW_WEEKLY`      | weekly (7-day) rate-limit percentage                     |
 | `SHOW_MCP`         | MCP servers used this session                            |
 
 The language labels can be changed the same way, e.g. `LABEL_JAVA="☕"`:
@@ -114,7 +116,7 @@ Two more settings control the [usage fallback](#usage-fallback-claudeai-enterpri
 
 On claude.ai Enterprise usage-based seats, Claude Code sends no rate limits to the statusline, so the limits segment stays hidden. In that case (and only then), the script instead asks the same endpoint `/usage` uses — `GET https://api.anthropic.com/api/oauth/usage` — and shows your monthly spend as `◔ $88 / $750 · 11%`, in the currency you are billed in.
 
-- **When it runs:** only if the payload has neither a 5h rate limit nor a spend limit, which on Pro/Max plans happens only while the 5h window is idle; the spend is not shown there, since the response says the plan has a 5h quota. Set `FETCH_USAGE=0` to turn it off entirely. The fetch happens in the background at most every `USAGE_TTL` seconds, and the statusline renders from a cache in `$TMPDIR`, so it never waits on the network. A failed fetch is retried after `USAGE_TTL`, not on every render.
+- **When it runs:** only if the payload has no 5h or 7d rate limit and no spend limit, which on Pro/Max plans happens only before the first API response of a session; the spend is not shown there, since the response says the plan has a 5h quota. Set `FETCH_USAGE=0` to turn it off entirely. The fetch happens in the background at most every `USAGE_TTL` seconds, and the statusline renders from a cache in `$TMPDIR`, so it never waits on the network. A failed fetch is retried after `USAGE_TTL`, not on every render.
 - **macOS only:** it reads your Claude Code OAuth token from the login keychain (item `Claude Code-credentials`).
 - **Token handling:** the token is read fresh for each fetch and handed to `curl` on stdin, so it never appears in a process list or on disk. Only the API response is cached.
 - **Unofficial:** the endpoint is undocumented and may change or disappear; if it does, the segment just stays hidden.
