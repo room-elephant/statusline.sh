@@ -47,6 +47,12 @@ curl -fsSL https://raw.githubusercontent.com/room-elephant/statusline.sh/main/in
 
 The installer downloads `statusline.sh` to `~/.claude/statusline.sh` and wires it into `~/.claude/settings.json` (backing up the original). It won't overwrite an existing statusline config — it tells you what to change instead.
 
+Or paste this into Claude Code:
+
+```text
+Install the statusline from https://github.com/room-elephant/statusline.sh: read install.sh first, then run it.
+```
+
 ### Manual install
 
 ```bash

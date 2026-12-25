@@ -12,6 +12,13 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+# writing through a symlink would overwrite whatever it points at (e.g. a git checkout)
+if [ -L "$TARGET" ]; then
+  echo "error: $TARGET is a symlink to $(readlink "$TARGET") — not overwriting it." >&2
+  echo "Update the linked file instead, or remove the symlink and re-run." >&2
+  exit 1
+fi
+
 mkdir -p "$CLAUDE_DIR"
 
 # from a local checkout, copy; when piped via curl, download
