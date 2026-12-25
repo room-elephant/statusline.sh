@@ -5,9 +5,9 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 ![statusline.sh demo](statusline.webp)
 
 ```
- ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · ☕ 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · ⚙ running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13  │  🔌 github · Gmail
-└───────────────────┬───────────────────────┘  └──────────────────────┬─────────────────────┘  └──────────┬────────────┘  └────────┬───────┘  └─────────┬────────┘
-          path · git · tech stack                   model · effort · context bar · activity          cost · burn rate        5h rate limit          MCP servers
+ ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13  │  mcp github · Gmail
+└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────┬───────┘  └─────────┬─────────┘
+           path · git · tech stack                   model · effort · context bar · activity         cost · burn rate        5h rate limit          MCP servers
 ```
 
 ## Features
@@ -21,7 +21,7 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 
 - **Model & effort** — the active model (color-coded: `◆ Opus 4.8`, `◆ Sonnet 4.6`, …) and its effort level.
 - **Context bar** — how full the context window is, green → orange → red.
-- **Live activity** — whether Claude is `waiting` on you, `⚙ running` a tool, or `⟳ thinking`.
+- **Live activity** — whether Claude is `waiting` on you, `running` a tool, or `thinking`.
 
 **What it's costing you**
 
@@ -86,12 +86,22 @@ SHOW_ONLY_TICKET=0
 |--------------------|----------------------------------------------------------|
 | `SHOW_DIRTY`       | git dirty counts (staged `●` unstaged `✚` untracked `?`) |
 | `SHOW_ONLY_TICKET` | show the JIRA ticket ID instead of the full branch name  |
-| `SHOW_TECH`        | language/version icon (☕ ⬡ 🦀 🐍 go)                     |
+| `SHOW_TECH`        | project language and version, e.g. `java 21`             |
 | `SHOW_ACTIVITY`    | waiting / running / thinking indicator                   |
 | `SHOW_COST`        | total session cost                                       |
 | `SHOW_BURN`        | $/min burn rate                                          |
 | `SHOW_LIMITS`      | 5h rate-limit gauge + reset time, or monthly spend limit |
 | `SHOW_MCP`         | MCP servers used this session                            |
+
+The language labels can be changed the same way, e.g. `LABEL_JAVA="☕"`:
+
+| Setting        | Default |
+|----------------|---------|
+| `LABEL_JAVA`   | `java`  |
+| `LABEL_NODE`   | `node`  |
+| `LABEL_GO`     | `go`    |
+| `LABEL_RUST`   | `rust`  |
+| `LABEL_PYTHON` | `py`    |
 
 Two more settings control the [usage fallback](#usage-fallback-claudeai-enterprise):
 
