@@ -5,9 +5,9 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 ![statusline.sh demo](statusline.webp)
 
 ```
- ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13  │  mcp github · Gmail
-└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────┬───────┘  └─────────┬─────────┘
-           path · git · tech stack                   model · effort · context bar · activity         cost · burn rate        5h rate limit          MCP servers
+ ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13  │  github · Gmail
+└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────┬───────┘  └───────┬───────┘
+           path · git · tech stack                   model · effort · context bar · activity         cost · burn rate        5h rate limit        MCP servers
 ```
 
 ## Features

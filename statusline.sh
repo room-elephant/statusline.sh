@@ -301,7 +301,7 @@ if [ "$SHOW_MCP" = 1 ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
     MCP_LIST=$(tr ',' '\n' <<< "$SERVERS" \
       | grep -vE "^(server|${DISABLED_MCPS:-__nomatch__})$" \
       | paste -sd, -)
-    [ -n "$MCP_LIST" ] && MCP_DISPLAY="${GRAY}mcp ${MCP_LIST//,/ · }${RESET}"
+    [ -n "$MCP_LIST" ] && MCP_DISPLAY="${GRAY}${MCP_LIST//,/ · }${RESET}"
   fi
 fi
 
