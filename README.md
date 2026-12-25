@@ -96,9 +96,9 @@ Two more settings control the [usage fallback](#usage-fallback-claudeai-enterpri
 
 ### Usage fallback (claude.ai Enterprise)
 
-On claude.ai Enterprise usage-based seats, Claude Code sends no rate limits to the statusline, so the limits segment stays hidden. In that case (and only then), the script instead asks the same endpoint `/usage` uses — `GET https://api.anthropic.com/api/oauth/usage` — and shows your monthly spend as `◔ $88 / $750 · 11%`.
+On claude.ai Enterprise usage-based seats, Claude Code sends no rate limits to the statusline, so the limits segment stays hidden. In that case (and only then), the script instead asks the same endpoint `/usage` uses — `GET https://api.anthropic.com/api/oauth/usage` — and shows your monthly spend as `◔ $88 / $750 · 11%`, in the currency you are billed in.
 
-- **When it runs:** only if the payload has neither a 5h rate limit nor a spend limit, so Pro/Max plans with quota data never make the request. Set `FETCH_USAGE=0` to turn it off entirely. The fetch happens in the background at most every `USAGE_TTL` seconds, and the statusline renders from a cache in `$TMPDIR`, so it never waits on the network. A failed fetch is retried after `USAGE_TTL`, not on every render.
+- **When it runs:** only if the payload has neither a 5h rate limit nor a spend limit, which on Pro/Max plans happens only while the 5h window is idle; the spend is not shown there, since the response says the plan has a 5h quota. Set `FETCH_USAGE=0` to turn it off entirely. The fetch happens in the background at most every `USAGE_TTL` seconds, and the statusline renders from a cache in `$TMPDIR`, so it never waits on the network. A failed fetch is retried after `USAGE_TTL`, not on every render.
 - **macOS only:** it reads your Claude Code OAuth token from the login keychain (item `Claude Code-credentials`).
 - **Token handling:** the token is read fresh for each fetch and handed to `curl` on stdin, so it never appears in a process list or on disk. Only the API response is cached.
 - **Unofficial:** the endpoint is undocumented and may change or disappear; if it does, the segment just stays hidden.
