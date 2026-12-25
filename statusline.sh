@@ -60,6 +60,7 @@ printf -v COST "%.3f" "$COST_NUM"
 # render from the cache, so the statusline never waits on the network. The token
 # is read from the macOS keychain per fetch, passed to curl on stdin (not argv)
 # and never written to disk; only the response is cached.
+SPEND_CUR='$'   # the payload's spend limit is always USD; the endpoint reports its own
 USAGE_CACHE="${TMPDIR:-/tmp}/claude-statusline-usage.json"
 refresh_usage() {
   local lock="$USAGE_CACHE.lock" tmp="$USAGE_CACHE.$$" token
@@ -90,11 +91,15 @@ if [ "$SHOW_LIMITS" = 1 ] && [ "$FETCH_USAGE" = 1 ] \
     disown 2>/dev/null
   fi
   if [ -s "$USAGE_CACHE" ]; then
-    IFS=$'\x1f' read -r SPEND_PCT SPEND_USED SPEND_MAX < <(
-      jq -r '.extra_usage | select(.monthly_limit != null) | [
+    # a five_hour block means the plan has a 5h quota that's just idle (the payload
+    # omits it then): show nothing rather than extra-usage spend
+    IFS=$'\x1f' read -r SPEND_PCT SPEND_USED SPEND_MAX SPEND_CUR < <(
+      jq -r 'select(.five_hour == null) | .extra_usage | select(.monthly_limit != null)
+        | pow(10; .decimal_places) as $unit | [
         ((.utilization // -1) | floor | tostring),
-        ((.used_credits // 0) / 100 | tostring),
-        ((.monthly_limit // 0) / 100 | tostring)
+        ((.used_credits // 0) / $unit | tostring),
+        (.monthly_limit / $unit | tostring),
+        (.currency | {USD: "$", EUR: "€", GBP: "£"}[.] // "\(.) ")
       ] | join("\u001f")' "$USAGE_CACHE" 2>/dev/null
     )
     : "${SPEND_PCT:=-1}"
@@ -303,7 +308,7 @@ if [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -ge 0 ] 2>/dev/null; the
   LIMIT_PCT="$SPEND_PCT"
   LIMIT_RESET=0   # no reset date for the spend limit
   [ -n "$SPEND_USED" ] && [ -n "$SPEND_MAX" ] \
-    && printf -v LIMIT_PREFIX '$%.0f / $%.0f · ' "$SPEND_USED" "$SPEND_MAX"
+    && printf -v LIMIT_PREFIX '%s%.0f / %s%.0f · ' "$SPEND_CUR" "$SPEND_USED" "$SPEND_CUR" "$SPEND_MAX"
 fi
 if [ "$SHOW_LIMITS" = 1 ] && [ "$LIMIT_PCT" -ge 0 ] 2>/dev/null; then
   if [ "$LIMIT_PCT" -ge 80 ]; then
