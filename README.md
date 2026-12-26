@@ -5,9 +5,9 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 ![statusline.sh demo](statusline.webp)
 
 ```
- ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  ◑ 42% · ↻ 16:13 · w 64%  │  $1.234 · ◑ ✓ · w on track  │  github · Gmail
-└─────────────────────┬───────────────────────┘  └────────────────────┬─────────────────────┘  └───────────┬────────────┘  └────────────┬─────────────┘  └──────┬────────┘
-           path · git · tech stack                 model · effort · context bar · activity        5h · weekly limits            cost · quota pace          MCP servers
+ ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  ◑ 42% · ↻ 16:13 · w 64%  │  $1.234 · ◑ ↓ · w ✓  │  github · Gmail
+└─────────────────────┬───────────────────────┘  └────────────────────┬─────────────────────┘  └───────────┬────────────┘  └────────┬──────────┘  └──────┬────────┘
+           path · git · tech stack                 model · effort · context bar · activity        5h · weekly limits        cost · quota pace       MCP servers
 ```
 
 ## Features
@@ -28,7 +28,7 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 - **Cost** — total cost of the session so far.
 - **5h rate limit** — usage gauge (`○ ◔ ◑ ◕ ●`) and reset time (Pro/Max plans), or your monthly spend limit when Claude Code reports one instead.
 - **Weekly rate limit** — how much of your 7-day quota you've used, shown as `w 64%` (Pro/Max plans).
-- **Quota pace** — where each limit is heading if you keep your average rate so far: `✓` (quota to spare: under 90% used at reset), `on track` (90–100%) or `out in 2d 15h` (you'll run out before the reset). Hidden for the first 10% of each window, when it's too noisy.
+- **Quota pace** — where each limit is heading if you keep your average rate so far: `↓` (below pace: under 90% used at reset, so quota to spare), `✓` (90–100%, using it fully) or `out in 2d 15h` (you'll run out before the reset). Hidden for the first 10% of each window, when it's too noisy.
 
 **What's connected**
 
@@ -93,7 +93,7 @@ SHOW_ONLY_TICKET=0
 | `SHOW_COST`        | total session cost                                       |
 | `SHOW_LIMITS`      | 5h rate-limit gauge + reset time, or monthly spend limit |
 | `SHOW_WEEKLY`      | weekly (7-day) rate-limit percentage                     |
-| `SHOW_PACE`        | `✓` / `on track` / `out in 2d 15h` for each limit        |
+| `SHOW_PACE`        | `↓` / `✓` / `out in 2d 15h` for each limit               |
 | `SHOW_MCP`         | MCP servers used this session                            |
 
 The language labels can be changed the same way, e.g. `LABEL_JAVA="☕"`:
