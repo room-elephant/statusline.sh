@@ -5,9 +5,9 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 ![statusline.sh demo](statusline.webp)
 
 ```
- ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  $1.234 · ↑ $0.0512/min  │  ◑ 42% · ↻ 16:13 · w 64%  │  github · Gmail
-└────────────────────┬────────────────────────┘  └─────────────────────┬────────────────────┘  └──────────┬────────────┘  └────────────┬───────────┘  └───────┬───────┘
-          path · git · tech stack                   model · effort · context bar · activity       cost · burn rate            5h · weekly limits         MCP servers
+ ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  ◑ 42% · ↻ 16:13 · w 64%  │  $1.234 · ◑ ✓ · w on track  │  github · Gmail
+└─────────────────────┬───────────────────────┘  └────────────────────┬─────────────────────┘  └───────────┬────────────┘  └────────────┬─────────────┘  └──────┬────────┘
+           path · git · tech stack                 model · effort · context bar · activity        5h · weekly limits            cost · quota pace          MCP servers
 ```
 
 ## Features
@@ -25,9 +25,10 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 
 **What it's costing you**
 
-- **Burn rate** — how fast you're spending: `$/min` alongside total session cost.
+- **Cost** — total cost of the session so far.
 - **5h rate limit** — usage gauge (`○ ◔ ◑ ◕ ●`) and reset time (Pro/Max plans), or your monthly spend limit when Claude Code reports one instead.
 - **Weekly rate limit** — how much of your 7-day quota you've used, shown as `w 64%` (Pro/Max plans).
+- **Quota pace** — where each limit is heading if you keep your average rate so far: `✓` (quota to spare: under 90% used at reset), `on track` (90–100%) or `out in 2d 15h` (you'll run out before the reset). Hidden for the first 10% of each window, when it's too noisy.
 
 **What's connected**
 
@@ -79,7 +80,7 @@ Every segment is a `0`/`1` flag, defaulting to on. Set them in `~/.claude/status
 
 ```bash
 # ~/.claude/statusline.conf
-SHOW_BURN=0
+SHOW_WEEKLY=0
 SHOW_ONLY_TICKET=0
 ```
 
@@ -90,9 +91,9 @@ SHOW_ONLY_TICKET=0
 | `SHOW_TECH`        | project language and version, e.g. `java 21`             |
 | `SHOW_ACTIVITY`    | waiting / running / thinking indicator                   |
 | `SHOW_COST`        | total session cost                                       |
-| `SHOW_BURN`        | $/min burn rate                                          |
 | `SHOW_LIMITS`      | 5h rate-limit gauge + reset time, or monthly spend limit |
 | `SHOW_WEEKLY`      | weekly (7-day) rate-limit percentage                     |
+| `SHOW_PACE`        | `✓` / `on track` / `out in 2d 15h` for each limit        |
 | `SHOW_MCP`         | MCP servers used this session                            |
 
 The language labels can be changed the same way, e.g. `LABEL_JAVA="☕"`:
@@ -127,7 +128,6 @@ Claude Code pipes a JSON payload (model, cwd, cost, context usage, transcript pa
 
 - **Tech stack** is detected from config files alone (`pom.xml`, `package.json`, `go.mod`, `Cargo.toml`, …) — no runtime is ever launched.
 - **Activity** comes from the last `user`/`assistant` entry in the transcript tail: an assistant message ending in text means Claude is waiting; a `tool_use` block means a tool is running; anything mid-stream means it's thinking.
-- **Burn rate** is a rolling ~5-minute window: a tiny state file in `$TMPDIR` per session holds a window start time and cost, resampled every ~5 minutes.
 - **Usage fallback** is a background `curl` to `/api/oauth/usage`, guarded by a `mkdir` lock and cached in `$TMPDIR` — see [above](#usage-fallback-claudeai-enterprise).
 - **MCP detection** greps the transcript for `mcp__server__tool` invocations, caching a byte offset so each render only scans what's new. Disabled servers from `~/.claude.json` are filtered out.
 

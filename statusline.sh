@@ -6,10 +6,10 @@ SHOW_TECH="${SHOW_TECH:-1}"          # language and version
 SHOW_DIRTY="${SHOW_DIRTY:-1}"        # git dirty counts (staged/unstaged/untracked)
 SHOW_ACTIVITY="${SHOW_ACTIVITY:-1}"  # waiting/running/thinking
 SHOW_COST="${SHOW_COST:-1}"          # session cost
-SHOW_BURN="${SHOW_BURN:-1}"          # $/min burn rate
 SHOW_MCP="${SHOW_MCP:-1}"            # connected MCP servers
 SHOW_LIMITS="${SHOW_LIMITS:-1}"      # 5h rate-limit gauge (or monthly spend limit)
 SHOW_WEEKLY="${SHOW_WEEKLY:-1}"      # weekly (7-day) rate-limit percentage
+SHOW_PACE="${SHOW_PACE:-1}"          # ✓ / on track / out in 2d 15h, for each limit shown
 FETCH_USAGE="${FETCH_USAGE:-1}"      # no limit in payload → fetch /api/oauth/usage (macOS, cached)
 USAGE_TTL="${USAGE_TTL:-300}"        # seconds between usage fetches
 SHOW_ONLY_TICKET="${SHOW_ONLY_TICKET:-1}" # show JIRA ticket ID instead of full branch name
@@ -42,7 +42,7 @@ SP="${RESET} "
 # ── input ─────────────────────────────────────────────────────────────────────
 # \x1f delimiter: unlike tab, it's not IFS whitespace, so empty fields
 # (e.g. no effort level) don't collapse and shift the ones after them
-IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMIT_PCT LIMIT_RESET SPEND_PCT SPEND_USED SPEND_MAX WEEK_PCT < <(
+IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMIT_PCT LIMIT_RESET SPEND_PCT SPEND_USED SPEND_MAX WEEK_PCT WEEK_RESET < <(
   jq -r '[
     (.model.display_name // "unknown" | gsub(" *\\(.*\\)$"; "")),
     (.effort.level // ""),
@@ -56,7 +56,8 @@ IFS=$'\x1f' read -r MODEL EFFORT CWD CTX_PCT COST_NUM SESSION_ID TRANSCRIPT LIMI
     ((.rate_limits.spend_limit.used_percentage // -1) | floor | tostring),
     ((.rate_limits.spend_limit.used_usd // "") | tostring),
     ((.rate_limits.spend_limit.limit_usd // "") | tostring),
-    ((.rate_limits.seven_day.used_percentage // -1) | floor | tostring)
+    ((.rate_limits.seven_day.used_percentage // -1) | floor | tostring),
+    ((.rate_limits.seven_day.resets_at // 0) | tostring)
   ] | join("\u001f")' <<< "$input"
 )
 printf -v COST "%.3f" "$COST_NUM"
@@ -234,38 +235,6 @@ if [ "$SHOW_ACTIVITY" = 1 ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; the
   esac
 fi
 
-# burn rate (SEC_COST) — rolling ~5min window via state file: S_TIME S_COST LAST_BURN
-if [ -n "$SESSION_ID" ]; then
-  STATE_KEY="$SESSION_ID"
-else
-  _base=$(basename "$CWD")
-  STATE_KEY="${_base//[^a-zA-Z0-9_-]/_}"
-fi
-STATE_FILE="${TMPDIR:-/tmp}/.claude_state_${STATE_KEY}"
-BURN_DISPLAY=""
-if [ "$SHOW_BURN" = 1 ]; then
-  NOW=$(date +%s)
-  S_TIME="" S_COST="" LAST_BURN=""
-
-  [ -f "$STATE_FILE" ] && read -r S_TIME S_COST LAST_BURN < "$STATE_FILE" 2>/dev/null
-  if ! [[ "$S_TIME" =~ ^[0-9]+$ && "$S_COST" =~ ^[0-9.]+$ ]]; then
-    S_TIME=$NOW; S_COST=$COST_NUM; LAST_BURN=""
-  fi
-  [[ "$LAST_BURN" =~ ^[0-9]+\.[0-9]+$ ]] || LAST_BURN=""
-  ELAPSED=$(( NOW - S_TIME ))
-
-  if [ "$ELAPSED" -gt 30 ]; then
-    BURN=$(awk -v c="$COST_NUM" -v sc="$S_COST" -v e="$ELAPSED" \
-      'BEGIN { r=(c-sc)/e*60; if(r>0.0001) printf "%.4f", r; else print "" }')
-    [ -n "$BURN" ] && LAST_BURN="$BURN"
-    if [ "$ELAPSED" -gt 300 ]; then
-      S_TIME=$NOW; S_COST=$COST_NUM
-    fi
-  fi
-  [ -n "$LAST_BURN" ] && BURN_DISPLAY="${GRAY}↑ \$${LAST_BURN}/min"
-  printf '%s %s %s\n' "$S_TIME" "$S_COST" "$LAST_BURN" > "$STATE_FILE"
-fi
-
 # ── SEC_MCP ───────────────────────────────────────────────────────────────────
 # Scan transcript for mcp__SERVER__TOOL patterns, incrementally: a cache file
 # holds the last-scanned byte offset and the servers found so far, so each
@@ -273,7 +242,13 @@ fi
 # Excludes: auth-only servers, disabled servers from ~/.claude.json, all-caps placeholders.
 MCP_DISPLAY=""
 if [ "$SHOW_MCP" = 1 ] && [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
-  MCP_CACHE="${STATE_FILE}_mcp"
+  if [ -n "$SESSION_ID" ]; then
+    CACHE_KEY="$SESSION_ID"
+  else
+    _base=$(basename "$CWD")
+    CACHE_KEY="${_base//[^a-zA-Z0-9_-]/_}"
+  fi
+  MCP_CACHE="${TMPDIR:-/tmp}/.claude_state_${CACHE_KEY}_mcp"
   TSIZE=$(wc -c < "$TRANSCRIPT" 2>/dev/null | tr -d ' ')
   OFFSET=0 KNOWN=""
   [ -f "$MCP_CACHE" ] && read -r OFFSET KNOWN < "$MCP_CACHE" 2>/dev/null
@@ -322,6 +297,35 @@ limit_color() {
     printf '%s' "$BRIGHT_GREEN"
   fi
 }
+# pace LABEL PCT RESET WINDOW → where the limit is heading if the average rate so
+# far holds: "✓" (<90% used at reset), "on track" (90-100%) or "out in 2d 15h".
+# Nothing in the first 10% of the window (too noisy).
+pace() {
+  local elapsed projected left text
+  [ "$SHOW_PACE" = 1 ] && [ "$3" -gt 0 ] 2>/dev/null || return
+  elapsed=$(( $4 - ($3 - $(date +%s)) ))
+  [ "$elapsed" -ge $(( $4 / 10 )) ] && [ "$elapsed" -le "$4" ] || return
+  projected=$(( $2 * $4 / elapsed ))
+  if [ "$2" -ge 100 ]; then
+    text="${BRIGHT_RED}out"
+  elif [ "$projected" -gt 100 ]; then
+    left=$(( (100 - $2) * elapsed / $2 / 60 ))   # minutes until 100%
+    if [ "$left" -ge 1440 ]; then
+      text="$(( left / 1440 ))d $(( left % 1440 / 60 ))h"
+    elif [ "$left" -ge 60 ]; then
+      text="$(( left / 60 ))h $(( left % 60 ))m"
+    else
+      text="${left}m"
+    fi
+    text="${BRIGHT_RED}out in ${text}"
+  elif [ "$projected" -ge 90 ]; then
+    text="${BRIGHT_GREEN}on track"
+  else
+    text="${GRAY}✓"
+  fi
+  printf '%s' "${SPC}${GRAY}$1 ${text}"
+}
+PACE_DISPLAY=""
 LIMITS_DISPLAY=""
 LIMIT_PREFIX=""
 if [ "$LIMIT_PCT" -lt 0 ] 2>/dev/null && [ "$SPEND_PCT" -ge 0 ] 2>/dev/null; then
@@ -347,6 +351,7 @@ if [ "$SHOW_LIMITS" = 1 ] && [ "$LIMIT_PCT" -ge 0 ] 2>/dev/null; then
     RESET_TIME=$(date -r "$LIMIT_RESET" +%H:%M 2>/dev/null \
       || date -d "@$LIMIT_RESET" +%H:%M 2>/dev/null)
     [ -n "$RESET_TIME" ] && LIMITS_DISPLAY+="${SPC}${GRAY}↻ ${RESET_TIME}"
+    PACE_DISPLAY+=$(pace "$LIMIT_ICON" "$LIMIT_PCT" "$LIMIT_RESET" 18000)
   fi
 fi
 
@@ -354,6 +359,7 @@ fi
 WEEKLY_DISPLAY=""
 if [ "$SHOW_WEEKLY" = 1 ] && [ "$WEEK_PCT" -ge 0 ] 2>/dev/null; then
   WEEKLY_DISPLAY="${RESET}${GRAY}w $(limit_color "$WEEK_PCT")${WEEK_PCT}%${RESET}"
+  PACE_DISPLAY+=$(pace w "$WEEK_PCT" "$WEEK_RESET" 604800)
 fi
 
 # ── output ────────────────────────────────────────────────────────────────────
@@ -368,8 +374,9 @@ SEC_MODEL+="${SPC}${CTX_COLOR}${BAR} ${CTX_LABEL}"
 SEC_MODEL+="${ACTIVITY:+${SPC}${ACTIVITY}}"
 
 SEC_COST=""
-[ "$SHOW_COST" = 1 ] && SEC_COST+="${GRAY}\$${COST}"
-SEC_COST+="${BURN_DISPLAY:+${SEC_COST:+${SPC}}${BURN_DISPLAY}}"
+[ "$SHOW_COST" = 1 ] && SEC_COST="${GRAY}\$${COST}"
+SEC_COST+="$PACE_DISPLAY"
+SEC_COST="${SEC_COST#"$SPC"}"
 SEC_COST=${SEC_COST:+${SEP}${SEC_COST}}
 
 SEC_LIMITS="$LIMITS_DISPLAY"
@@ -379,4 +386,4 @@ SEC_LIMITS=${SEC_LIMITS:+${SEP}${SEC_LIMITS}}
 SEC_MCP=""
 SEC_MCP+=${MCP_DISPLAY:+${SEP}${MCP_DISPLAY}}
 
-echo "${SEC_PATH}${SEP}${SEC_MODEL}${SEC_COST}${SEC_LIMITS}${SEC_MCP}${RESET}"
+echo "${SEC_PATH}${SEP}${SEC_MODEL}${SEC_LIMITS}${SEC_COST}${SEC_MCP}${RESET}"
