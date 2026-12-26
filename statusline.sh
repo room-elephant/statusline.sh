@@ -9,7 +9,7 @@ SHOW_COST="${SHOW_COST:-1}"          # session cost
 SHOW_MCP="${SHOW_MCP:-1}"            # connected MCP servers
 SHOW_LIMITS="${SHOW_LIMITS:-1}"      # 5h rate-limit gauge (or monthly spend limit)
 SHOW_WEEKLY="${SHOW_WEEKLY:-1}"      # weekly (7-day) rate-limit percentage
-SHOW_PACE="${SHOW_PACE:-1}"          # ✓ / on track / out in 2d 15h, for each limit shown
+SHOW_PACE="${SHOW_PACE:-1}"          # ↓ / ✓ / out in 2d 15h, for each limit shown
 FETCH_USAGE="${FETCH_USAGE:-1}"      # no limit in payload → fetch /api/oauth/usage (macOS, cached)
 USAGE_TTL="${USAGE_TTL:-300}"        # seconds between usage fetches
 SHOW_ONLY_TICKET="${SHOW_ONLY_TICKET:-1}" # show JIRA ticket ID instead of full branch name
@@ -298,7 +298,7 @@ limit_color() {
   fi
 }
 # pace LABEL PCT RESET WINDOW → where the limit is heading if the average rate so
-# far holds: "✓" (<90% used at reset), "on track" (90-100%) or "out in 2d 15h".
+# far holds: "↓" (<90% used at reset), "✓" (90-100%) or "out in 2d 15h".
 # Nothing in the first 10% of the window (too noisy).
 pace() {
   local elapsed projected left text
@@ -319,9 +319,9 @@ pace() {
     fi
     text="${BRIGHT_RED}out in ${text}"
   elif [ "$projected" -ge 90 ]; then
-    text="${BRIGHT_GREEN}on track"
+    text="${BRIGHT_GREEN}✓"
   else
-    text="${GRAY}✓"
+    text="${GRAY}↓"
   fi
   printf '%s' "${SPC}${GRAY}$1 ${text}"
 }
