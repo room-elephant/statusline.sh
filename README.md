@@ -4,6 +4,8 @@ A blazing-fast statusline for [Claude Code](https://claude.com/claude-code), pac
 
 ![statusline.sh demo](statusline.webp)
 
+For a short overview, see the [statusline.sh page](https://roomelephant.com/projects/statusline/) on roomelephant.com.
+
 ```
  ~/w/payments-api ⎇ PAYM-1234 ●2✚1?3 · java 21  │  ◆ Opus 4.8  high · ███░░░░░ 38% · running  │  ◑ 42% · ↻ 16:13 · w 64%  │  $1.234 · ◑ ↓ · w ✓  │  github · Gmail
 └─────────────────────┬───────────────────────┘  └────────────────────┬─────────────────────┘  └───────────┬────────────┘  └────────┬──────────┘  └──────┬────────┘
