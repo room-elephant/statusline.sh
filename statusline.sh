@@ -13,6 +13,7 @@ SHOW_PACE="${SHOW_PACE:-1}"          # ↓ / ✓ / out in 2d 15h, for each limit
 FETCH_USAGE="${FETCH_USAGE:-1}"      # no limit in payload → fetch /api/oauth/usage (macOS, cached)
 USAGE_TTL="${USAGE_TTL:-300}"        # seconds between usage fetches
 SHOW_ONLY_TICKET="${SHOW_ONLY_TICKET:-1}" # show JIRA ticket ID instead of full branch name
+EXTRA_COMMAND="${EXTRA_COMMAND:-}"    # command whose output goes on a line of its own
 
 # language labels — same overrides
 LABEL_JAVA="${LABEL_JAVA:-java}"
@@ -387,3 +388,7 @@ SEC_MCP=""
 SEC_MCP+=${MCP_DISPLAY:+${SEP}${MCP_DISPLAY}}
 
 echo "${SEC_PATH}${SEP}${SEC_MODEL}${SEC_LIMITS}${SEC_COST}${SEC_MCP}${RESET}"
+if [ -n "$EXTRA_COMMAND" ]; then
+  EXTRA=$(bash -c "$EXTRA_COMMAND" </dev/null 2>/dev/null)
+  [ -z "$EXTRA" ] || printf '%s\n' "$EXTRA"
+fi

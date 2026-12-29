@@ -114,6 +114,7 @@ Two more settings control the [usage fallback](#usage-fallback-claudeai-enterpri
 |---------------|---------|-------------------------------------------------------------------|
 | `FETCH_USAGE` | `1`     | fetch your monthly spend from `/api/oauth/usage` when the payload has no rate limits (macOS only) |
 | `USAGE_TTL`   | `300`   | seconds between those fetches                                     |
+| `EXTRA_COMMAND` | empty | shell command whose output is shown below the statusline; it runs on every render, so keep it fast |
 
 ### Usage fallback (claude.ai Enterprise)
 

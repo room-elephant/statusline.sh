@@ -53,6 +53,12 @@ check "SHOW_WEEKLY=0 hides the limit and its pace" "waiting  │  \$1.500"
 echo 'SHOW_PACE=0' > "$CONF"
 render "{$(window seven_day 30 302000)}"
 check "SHOW_PACE=0 hides only the pace" "│  w 30%  │  \$1.500"
+echo "EXTRA_COMMAND='echo extra line'" > "$CONF"
+render null
+check "EXTRA_COMMAND adds a line" "│  \$1.500"$'\nextra line'
+echo "EXTRA_COMMAND='echo oops >&2; exit 1'" > "$CONF"
+render null
+check "a failing EXTRA_COMMAND adds nothing" "│  \$1.500"
 rm "$CONF"
 
 # fresh cache: read, never fetched. Also covers the GNU/BSD stat calls
