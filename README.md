@@ -114,7 +114,16 @@ Two more settings control the [usage fallback](#usage-fallback-claudeai-enterpri
 |---------------|---------|-------------------------------------------------------------------|
 | `FETCH_USAGE` | `1`     | fetch your monthly spend from `/api/oauth/usage` when the payload has no rate limits (macOS only) |
 | `USAGE_TTL`   | `300`   | seconds between those fetches                                     |
-| `EXTRA_COMMAND` | empty | shell command whose output is shown below the statusline; it runs on every render, so keep it fast |
+
+### Your own line
+
+Set `EXTRA_COMMAND` in `~/.claude/statusline.conf` to show the output of any shell command below the statusline:
+
+```bash
+EXTRA_COMMAND='git log -1 --format="last commit %ar"'
+```
+
+It runs in the session's folder on every render and gets the JSON that Claude Code sends the statusline on stdin. If it prints nothing, fails or takes more than a second, there is no extra line. It is read only from the conf file, not from the environment.
 
 ### Usage fallback (claude.ai Enterprise)
 
