@@ -65,12 +65,12 @@ check "EXTRA_COMMAND gets the payload and the folder" $'\nt\njava'
 cat > "$CONF" <<< "EXTRA_COMMAND='sleep 30 & echo done'"
 SECONDS=0; render null
 check "a background job of EXTRA_COMMAND holds nothing up" $'\ndone'
-[ "$SECONDS" -lt 10 ] || fail "the background job was waited for" "${SECONDS}s"
+[[ "$SECONDS" -lt 10 ]] || fail "the background job was waited for" "${SECONDS}s"
 cat > "$CONF" <<< "EXTRA_COMMAND='sleep 30 & echo \$! > \"$WORK/pid\"; echo late; wait'"
 SECONDS=0; render null
 check "a slow EXTRA_COMMAND adds nothing" "│  \$1.500"
 sleep 0.2
-if [ "$SECONDS" -lt 10 ] && ! kill -0 "$(cat "$WORK/pid")" 2>/dev/null; then pass "a slow EXTRA_COMMAND is stopped"
+if [[ "$SECONDS" -lt 10 ]] && ! kill -0 "$(cat "$WORK/pid")" 2>/dev/null; then pass "a slow EXTRA_COMMAND is stopped"
 else fail "a slow EXTRA_COMMAND is stopped" "after ${SECONDS}s"; fi
 rm "$CONF"
 export EXTRA_COMMAND='echo from the environment'
