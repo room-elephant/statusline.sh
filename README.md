@@ -115,6 +115,16 @@ Two more settings control the [usage fallback](#usage-fallback-claudeai-enterpri
 | `FETCH_USAGE` | `1`     | fetch your monthly spend from `/api/oauth/usage` when the payload has no rate limits (macOS only) |
 | `USAGE_TTL`   | `300`   | seconds between those fetches                                     |
 
+### Your own line
+
+Set `EXTRA_COMMAND` in `~/.claude/statusline.conf` to show the output of any shell command below the statusline:
+
+```bash
+EXTRA_COMMAND='git log -1 --format="last commit %ar"'
+```
+
+It runs in the session's folder on every render and gets the JSON that Claude Code sends the statusline on stdin. If it prints nothing, fails or takes more than a second, there is no extra line. It is read only from the conf file, not from the environment.
+
 ### Usage fallback (claude.ai Enterprise)
 
 On claude.ai Enterprise usage-based seats, Claude Code sends no rate limits to the statusline, so the limits segment stays hidden. In that case (and only then), the script instead asks the same endpoint `/usage` uses — `GET https://api.anthropic.com/api/oauth/usage` — and shows your monthly spend as `◔ $88 / $750 · 11%`, in the currency you are billed in.

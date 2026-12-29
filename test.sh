@@ -53,7 +53,30 @@ check "SHOW_WEEKLY=0 hides the limit and its pace" "waiting  │  \$1.500"
 echo 'SHOW_PACE=0' > "$CONF"
 render "{$(window seven_day 30 302000)}"
 check "SHOW_PACE=0 hides only the pace" "│  w 30%  │  \$1.500"
+cat > "$CONF" <<< "EXTRA_COMMAND='echo one; echo two'"
+render null
+check "EXTRA_COMMAND adds its output" "│  \$1.500"$'\none\ntwo'
+cat > "$CONF" <<< "EXTRA_COMMAND='echo partial; exit 1'"
+render null
+check "a failing EXTRA_COMMAND adds nothing" "│  \$1.500"
+cat > "$CONF" <<< "EXTRA_COMMAND='jq -r .session_id; basename \"\$PWD\"'"
+render null
+check "EXTRA_COMMAND gets the payload and the folder" $'\nt\njava'
+cat > "$CONF" <<< "EXTRA_COMMAND='sleep 30 & echo done'"
+SECONDS=0; render null
+check "a background job of EXTRA_COMMAND holds nothing up" $'\ndone'
+[[ "$SECONDS" -lt 10 ]] || fail "the background job was waited for" "${SECONDS}s"
+cat > "$CONF" <<< "EXTRA_COMMAND='sleep 30 & echo \$! > \"$WORK/pid\"; echo late; wait'"
+SECONDS=0; render null
+check "a slow EXTRA_COMMAND adds nothing" "│  \$1.500"
+sleep 0.2
+if [[ "$SECONDS" -lt 10 ]] && ! kill -0 "$(cat "$WORK/pid")" 2>/dev/null; then pass "a slow EXTRA_COMMAND is stopped"
+else fail "a slow EXTRA_COMMAND is stopped" "after ${SECONDS}s"; fi
 rm "$CONF"
+export EXTRA_COMMAND='echo from the environment'
+render null
+check "EXTRA_COMMAND is not read from the environment" "│  \$1.500"
+unset EXTRA_COMMAND
 
 # fresh cache: read, never fetched. Also covers the GNU/BSD stat calls
 echo '{"extra_usage":{"monthly_limit":1000,"used_credits":498,"utilization":49.8,"currency":"EUR","decimal_places":2}}' \
